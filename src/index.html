@@ -1,27 +1,124 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Muse Number Three Plus Three Lite</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0e1013;color:#e8eaed;font-family:"Segoe UI",system-ui,sans-serif;overflow:hidden}
-#top{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#12151a;border-bottom:1px solid #262b33}
-.brand{font-weight:700;letter-spacing:.04em;margin-right:8px}.brand b{color:#2dd4bf}
-button{background:transparent;color:#9aa3ad;border:1px solid transparent;border-radius:8px;padding:7px 14px;font-weight:600;cursor:pointer}
-button:hover{background:#1a1e25;color:#e8eaed}button.on{background:#232830;color:#fff;border-color:#262b33;box-shadow:inset 0 -2px 0 #2dd4bf}
-#bottom{position:fixed;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;gap:6px;padding:0 12px;background:#12151a;border-top:1px solid #262b33}
-.tab{flex:1;display:flex;align-items:center;justify-content:center;gap:8px}
-.badge{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;border:1px solid #262b33;background:#0b0d10;font-size:11px;font-weight:700}
-button.on .badge{border-color:#2dd4bf;color:#2dd4bf}
-#status{margin-left:auto;color:#9aa3ad;font-size:12px}
+:root{--accent:#2dd4bf;--bg:#0c0e11;--bar:#11141a;--bar2:#161a21;--line:#232933;--text:#eceff3;--muted:#98a2b3;--top:52px;--bottom:56px;--radius:10px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow:hidden;font-size:14px;-webkit-font-smoothing:antialiased}
+button{font:inherit;background:transparent;color:var(--muted);border:1px solid transparent;border-radius:var(--radius);padding:7px 13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:background-color .16s ease,color .16s ease,transform .16s ease,border-color .16s ease;white-space:nowrap}
+button:hover{background:var(--bar2);color:var(--text)}
+button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.on{background:var(--bar2);color:#fff;border-color:var(--line);box-shadow:inset 0 -2px 0 var(--accent)}
+button svg{width:16px;height:16px;flex:none}
+.icon-btn{padding:7px 9px}
+#top{height:var(--top);display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--bar);border-bottom:1px solid var(--line)}
+.brand{font-weight:800;letter-spacing:.05em;margin-right:10px;font-size:15px}
+.brand b{color:var(--accent)}
+.brand span{color:var(--muted);font-weight:600}
+.modes{display:flex;gap:4px}
+#addr{flex:1;min-width:120px;background:var(--bg);border:1px solid var(--line);border-radius:999px;color:var(--text);padding:7px 14px;font:inherit;display:none}
+#addr.show{display:block}
+#status{margin-left:auto;color:var(--muted);font-size:12px;border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+#panel{display:none;background:var(--bar);border-bottom:1px solid var(--line);padding:14px 16px}
+#panel.open{display:block}
+#panel h3{margin:0 0 10px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.row:last-child{margin-bottom:0}
+.row label{color:var(--muted);font-size:12px;width:86px}
+.swatch{width:26px;height:26px;border-radius:50%;padding:0;border:2px solid var(--line)}
+.swatch.on{border-color:#fff;box-shadow:none}
+#palette-input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);color:var(--text);padding:9px 12px;font:inherit;margin-bottom:8px}
+#palette-list{display:flex;flex-direction:column;gap:2px;max-height:150px;overflow:auto}
+#palette-list button{justify-content:flex-start;text-align:left}
+#palette-list button.sel{background:var(--bar2);color:#fff}
+#bottom{position:fixed;left:0;right:0;bottom:0;height:var(--bottom);display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--bar);border-top:1px solid var(--line)}
+body.no-bottom #bottom{display:none}
+.tab{flex:1;justify-content:center;height:40px}
+.badge{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:11px;font-weight:800;transition:border-color .16s ease,color .16s ease}
+button.on .badge{border-color:var(--accent);color:var(--accent)}
+body.compact{--top:44px;--bottom:46px;font-size:13px}
+body.compact .tab{height:34px}
+body.compact button{padding:5px 10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<div id="top"><div class="brand">3<b>+</b>3 Lite</div>
-<button data-mode="muse" class="on">Muse</button><button data-mode="surf">Surf Fed</button><button data-mode="gitfed">Git-fed</button><button data-mode="mail">Mail</button><button data-mode="social">Social</button>
-<span id="status">Windows 11 lightweight</span></div>
+<div id="top">
+  <div class="brand">3<b>+</b>3 <span>Lite</span></div>
+  <div class="modes" id="modes"></div>
+  <input id="addr" placeholder="Search or type an address, Enter opens in Surf Fed" spellcheck="false">
+  <button class="icon-btn" id="back" title="Back (Alt+Left)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button class="icon-btn" id="fwd" title="Forward (Alt+Right)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button class="icon-btn" id="reload" title="Reload (Ctrl+R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v4h-4"/></svg></button>
+  <button class="icon-btn" id="palette-btn" title="Command palette (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button>
+  <button class="icon-btn" id="settings-btn" title="Appearance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg></button>
+  <span id="status">Muse Number 3</span>
+</div>
+<div id="panel"></div>
 <div id="bottom"></div>
 <script>
-const invoke = window.__TAURI__.core.invoke;
-let mode='muse', slot=0;
+const invoke=window.__TAURI__.core.invoke;
+const $=id=>document.getElementById(id);
+const icons={
+ muse:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="13" r="1" fill="currentColor"/><circle cx="15" cy="13" r="1" fill="currentColor"/></svg>',
+ surf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>',
+ gitfed:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-9 5"/></svg>',
+ mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
+ social:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5M16 5a3.5 3.5 0 0 1 0 6.6M18.5 15.4c1.7.7 2.7 2.2 3 4.6"/></svg>'};
+const MODES=[['muse','Muse'],['surf','Surf Fed'],['gitfed','Git-fed'],['mail','Mail'],['social','Social']];
 const order=[3,2,1,4,5,6];
-const bottom=document.getElementById('bottom');
-order.forEach((n,i)=>{const b=document.createElement('button');b.className='tab'+(i===0?' on':'');b.innerHTML='<span class="badge">'+n+'</span>Muse Number '+n;b.onclick=()=>{slot=i;mode='muse';sync();invoke('show_view',{id:'muse'+n});};bottom.appendChild(b);});
-function sync(){document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));[...bottom.children].forEach((b,i)=>b.classList.toggle('on',mode==='muse'&&i===slot));}
-document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;sync();invoke('show_view',{id:mode==='muse'?'muse'+order[slot]:mode});});
-invoke('show_view',{id:'muse3'});
+let mode='muse',slot=0,panel=null;
+const prefs=Object.assign({accent:'#2dd4bf',compact:false,bottom:true},JSON.parse(localStorage.getItem('lite-prefs')||'{}'));
+function savePrefs(){localStorage.setItem('lite-prefs',JSON.stringify(prefs));applyPrefs();}
+function chromeHeights(){const top=(prefs.compact?44:52)+(panel?panelHeight():0);const bottom=prefs.bottom?(prefs.compact?46:56):0;return[top,bottom];}
+function panelHeight(){return panel==='palette'?248:196;}
+function applyPrefs(){document.documentElement.style.setProperty('--accent',prefs.accent);document.body.classList.toggle('compact',prefs.compact);document.body.classList.toggle('no-bottom',!prefs.bottom);const[t,b]=chromeHeights();invoke('set_chrome',{top:t,bottom:b});}
+function currentId(){return mode==='muse'?'muse'+order[slot]:mode;}
+function show(){sync();invoke('show_view',{id:currentId()});}
+function sync(){
+ document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
+ [...$('bottom').children].forEach((b,i)=>b.classList.toggle('on',mode==='muse'&&i===slot));
+ $('addr').classList.toggle('show',mode==='surf');
+ $('status').textContent=mode==='muse'?'Muse Number '+order[slot]:MODES.find(m=>m[0]===mode)[1];
+}
+MODES.forEach(([id,label])=>{const b=document.createElement('button');b.dataset.mode=id;b.innerHTML=icons[id]+label;b.onclick=()=>{mode=id;show();};$('modes').appendChild(b);});
+order.forEach((n,i)=>{const b=document.createElement('button');b.className='tab';b.innerHTML='<span class="badge">'+n+'</span>Muse Number '+n;b.onclick=()=>{slot=i;mode='muse';show();};$('bottom').appendChild(b);});
+function nav(action,url){invoke('nav_view',{id:currentId(),action,url:url||null});}
+$('back').onclick=()=>nav('back');$('fwd').onclick=()=>nav('forward');$('reload').onclick=()=>nav('reload');
+$('addr').addEventListener('keydown',e=>{if(e.key==='Enter'){let v=e.target.value.trim();if(!v)return;if(!/^https?:\/\//i.test(v))v=/^[^\s]+\.[^\s]+$/.test(v)?'https://'+v:'https://www.google.com/search?q='+encodeURIComponent(v);nav('goto',v);}});
+function closePanel(){panel=null;$('panel').className='';$('panel').innerHTML='';applyPrefs();}
+function openPanel(kind){if(panel===kind)return closePanel();panel=kind;$('panel').className='open';kind==='palette'?renderPalette():renderSettings();applyPrefs();}
+$('palette-btn').onclick=()=>openPanel('palette');
+$('settings-btn').onclick=()=>openPanel('settings');
+function renderSettings(){
+ const accents=['#2dd4bf','#f43f5e','#f59e0b','#8b5cf6','#38bdf8','#a3e635'];
+ $('panel').innerHTML='<h3>Appearance</h3><div class="row"><label>Accent</label>'+accents.map(a=>'<button class="swatch'+(prefs.accent===a?' on':'')+'" data-accent="'+a+'" style="background:'+a+'" title="'+a+'"></button>').join('')+'</div>'
+ +'<div class="row"><label>Density</label><button data-set="compact" data-val="false" class="'+(!prefs.compact?'on':'')+'">Comfortable</button><button data-set="compact" data-val="true" class="'+(prefs.compact?'on':'')+'">Compact</button></div>'
+ +'<div class="row"><label>Muse bar</label><button data-set="bottom" data-val="true" class="'+(prefs.bottom?'on':'')+'">Bottom tabs on</button><button data-set="bottom" data-val="false" class="'+(!prefs.bottom?'on':'')+'">Hidden, Ctrl+1 to 6</button></div>';
+ $('panel').querySelectorAll('[data-accent]').forEach(b=>b.onclick=()=>{prefs.accent=b.dataset.accent;savePrefs();renderSettings();});
+ $('panel').querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{prefs[b.dataset.set]=b.dataset.val==='true';savePrefs();renderSettings();});
+}
+const ACTIONS=[
+ ...order.map((n,i)=>['Show Muse Number '+n,()=>{slot=i;mode='muse';show();}]),
+ ...MODES.map(([id,label])=>['Open '+label,()=>{mode=id;show();}]),
+ ['Reload current view',()=>nav('reload')],['Back',()=>nav('back')],['Forward',()=>nav('forward')],['Home',()=>nav('home')],
+ ['Toggle compact density',()=>{prefs.compact=!prefs.compact;savePrefs();}],
+ ['Toggle Muse bottom bar',()=>{prefs.bottom=!prefs.bottom;savePrefs();}],
+ ['Appearance settings',()=>openPanel('settings')]];
+function renderPalette(){
+ $('panel').innerHTML='<input id="palette-input" placeholder="Type a command"><div id="palette-list"></div>';
+ const input=$('palette-input'),list=$('palette-list');let sel=0,items=ACTIONS;
+ function draw(){list.innerHTML='';items.forEach(([label,fn],i)=>{const b=document.createElement('button');b.textContent=label;b.className=i===sel?'sel':'';b.onclick=()=>{closePanel();fn();};list.appendChild(b);});}
+ input.oninput=()=>{const q=input.value.toLowerCase();items=ACTIONS.filter(a=>a[0].toLowerCase().includes(q));sel=0;draw();};
+ input.onkeydown=e=>{if(e.key==='ArrowDown'){sel=Math.min(sel+1,items.length-1);draw();e.preventDefault();}else if(e.key==='ArrowUp'){sel=Math.max(sel-1,0);draw();e.preventDefault();}else if(e.key==='Enter'&&items[sel]){const fn=items[sel][1];closePanel();fn();}};
+ draw();input.focus();
+}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&panel)return closePanel();
+ if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();openPanel('palette');}
+ else if(e.ctrlKey&&e.key.toLowerCase()==='r'){e.preventDefault();nav('reload');}
+ else if(e.ctrlKey&&/^[1-6]$/.test(e.key)){const i=order.indexOf(+e.key);slot=i;mode='muse';show();}
+ else if(e.ctrlKey&&e.key==='Tab'){e.preventDefault();const i=MODES.findIndex(m=>m[0]===mode);mode=MODES[(i+1)%MODES.length][0];show();}
+ else if(e.altKey&&e.key==='ArrowLeft')nav('back');
+ else if(e.altKey&&e.key==='ArrowRight')nav('forward');
+});
+applyPrefs();show();
 </script></body></html>
