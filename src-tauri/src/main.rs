@@ -10,6 +10,7 @@ struct AppState {
     chrome: Mutex<(f64, f64)>,
     visible: Mutex<Vec<String>>,
     speaker: Mutex<Option<Child>>,
+    slide: Mutex<f64>,
 }
 
 fn url_for(id: &str) -> &'static str {
@@ -90,10 +91,11 @@ fn relayout(app: &AppHandle, state: &AppState) {
     let h = ((size.height as f64 / scale) - top - bottom).max(100.0);
     let visible = state.visible.lock().unwrap().clone();
     let views = state.views.lock().unwrap();
-    let n = visible.len().max(1) as f64;
+    let slide = *state.slide.lock().unwrap();
+    let n = if visible.len() > 3 { 3.0 } else { visible.len().max(1) as f64 };
     for (key, view) in views.iter() {
         if let Some(i) = visible.iter().position(|v| v == key) {
-            let _ = view.set_position(LogicalPosition::new(w * i as f64 / n, top));
+            let _ = view.set_position(LogicalPosition::new(w * (i as f64 - slide) / n, top));
             let _ = view.set_size(LogicalSize::new(w / n, h));
             let _ = view.show();
         } else {
@@ -113,10 +115,17 @@ fn show_view(app: AppHandle, state: State<AppState>, id: String, url: Option<Str
 
 #[tauri::command]
 fn show_views(app: AppHandle, state: State<AppState>, ids: Vec<String>) -> Result<(), String> {
+    if ids.len() <= 3 { *state.slide.lock().unwrap() = 0.0; }
     for id in &ids { ensure_view(&app, &state, id, None)?; }
     *state.visible.lock().unwrap() = ids;
     relayout(&app, &state);
     Ok(())
+}
+
+#[tauri::command]
+fn set_slide(app: AppHandle, state: State<AppState>, offset: f64) {
+    *state.slide.lock().unwrap() = offset.clamp(0.0, 3.0);
+    relayout(&app, &state);
 }
 
 #[tauri::command]
@@ -240,7 +249,7 @@ fn main() {
             let _ = app.global_shortcut().register("ctrl+alt+space");
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![show_view, show_views, hibernate_view, set_chrome, nav_view, refresh_all, insert_text, speak, stop_speak, dictate])
+        .invoke_handler(tauri::generate_handler![show_view, show_views, set_slide, hibernate_view, set_chrome, nav_view, refresh_all, insert_text, speak, stop_speak, dictate])
         .run(tauri::generate_context!())
         .expect("error while running Muse Number Three Plus Three Lite");
 }
