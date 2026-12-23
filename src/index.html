@@ -19,6 +19,13 @@ button svg{width:18px;height:18px;flex:none}
 #addr{flex:1;min-width:120px;background:var(--bg);border:1px solid var(--line);border-radius:999px;color:var(--text);padding:7px 14px;font:inherit;display:none}
 #addr.show{display:block}
 #status{margin-left:auto;color:var(--muted);font-size:12px;border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+#strip{display:none;align-items:center;gap:6px;padding:6px 12px;background:var(--bar);border-bottom:1px solid var(--line);overflow-x:auto}
+#strip.open{display:flex}
+.chip{border:1px solid var(--line);border-radius:999px;padding:5px 12px;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.chip.on{background:var(--bar2);color:#fff;box-shadow:inset 0 -2px 0 var(--accent)}
+.chip .x{margin-left:6px;color:var(--muted)}
+select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px;font:inherit}
+textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);color:var(--text);padding:9px 12px;font:inherit;min-height:70px}
 #panel{display:none;background:var(--bar);border-bottom:1px solid var(--line);padding:14px 16px}
 #panel.open{display:block}
 #panel h3{margin:0 0 10px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
@@ -50,13 +57,17 @@ body.compact button{padding:5px 10px}
   <button class="icon-btn" id="reload" title="Reload (Ctrl+R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v4h-4"/></svg></button>
   <button class="icon-btn" id="palette-btn" title="Command palette (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button>
   <button class="icon-btn" id="settings-btn" title="Appearance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg></button>
+  <button class="icon-btn" id="refresh-all-btn" title="Refresh all instances (Ctrl+Shift+R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.3M21 3v5h-5M12 7v5l3 3"/></svg></button>
+  <button class="icon-btn" id="dictate-btn" title="Dictate into current view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+  <button class="icon-btn" id="voice-btn" title="Voice: dictate and read aloud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10v4h4l5 5V5L8 10H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button>
   <span id="status">Muse Number 3</span>
 </div>
-<div id="panel"></div>
+<div id="strip"></div><div id="panel"></div>
 <div id="bottom"></div>
-<script>
+<script src="sites.js"></script><script>
 const invoke=window.__TAURI__.core.invoke;
 const $=id=>document.getElementById(id);
+const VERSION='0.3.0';
 const icons={
  muse:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="13" r="1" fill="currentColor"/><circle cx="15" cy="13" r="1" fill="currentColor"/></svg>',
  surf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>',
@@ -65,43 +76,126 @@ const icons={
  social:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5M16 5a3.5 3.5 0 0 1 0 6.6M18.5 15.4c1.7.7 2.7 2.2 3 4.6"/></svg>'};
 const MODES=[['muse','Muse'],['surf','Surf Fed'],['gitfed','Git-fed'],['mail','Mail'],['social','Social']];
 const order=[3,2,1,4,5,6];
-let mode='muse',slot=0,panel=null;
-const prefs=Object.assign({accent:'#2dd4bf',compact:false,bottom:true},JSON.parse(localStorage.getItem('lite-prefs')||'{}'));
-function savePrefs(){localStorage.setItem('lite-prefs',JSON.stringify(prefs));applyPrefs();}
-function chromeHeights(){const top=(prefs.compact?48:60)+(panel?panelHeight():0);const bottom=prefs.bottom?(prefs.compact?50:64):0;return[top,bottom];}
-function panelHeight(){return panel==='palette'?248:196;}
+const prefs=Object.assign({accent:'#2dd4bf',compact:false,bottom:true,mode:'muse',slot:0,set:[3,2,1],hibernate:true,hibernateMin:10,
+ tabs:[{url:'https://www.google.com',title:'Google',pinned:false}],tab:0,
+ accounts:[{id:'hun',name:'HUN',url:'https://mail.google.com/'},{id:'tat',name:'TAT',url:'https://mail.google.com/'},{id:'ol1',name:'OL1',url:'https://outlook.live.com/mail/'}],account:0},
+ JSON.parse(localStorage.getItem('lite-prefs')||'{}'));
+let mode=prefs.mode||'muse',slot=prefs.slot||0,panel=null;
+const lastSeen={};
+function savePrefs(){Object.assign(prefs,{mode,slot});localStorage.setItem('lite-prefs',JSON.stringify(prefs));applyPrefs();}
+function stripOpen(){return ['surf','mail','all'].includes(mode);}
+function panelHeight(){return {palette:248,settings:300,sites:340,voice:240}[panel]||0;}
+function chromeHeights(){const top=(prefs.compact?48:60)+(stripOpen()?46:0)+(panel?panelHeight():0);const bottom=prefs.bottom?(prefs.compact?50:64):0;return[top,bottom];}
 function applyPrefs(){document.documentElement.style.setProperty('--accent',prefs.accent);document.body.classList.toggle('compact',prefs.compact);document.body.classList.toggle('no-bottom',!prefs.bottom);const[t,b]=chromeHeights();invoke('set_chrome',{top:t,bottom:b});}
-function currentId(){return mode==='muse'?'muse'+order[slot]:mode;}
-function show(){sync();invoke('show_view',{id:currentId()});}
+function currentId(){if(mode==='muse'||mode==='all')return'muse'+order[slot];if(mode==='mail')return'mail-'+prefs.accounts[prefs.account].id;return mode;}
+function touch(ids){ids.forEach(id=>lastSeen[id]=Date.now());}
+function show(){
+ sync();savePrefs();
+ if(mode==='all'){const ids=prefs.set.map(n=>'muse'+n);touch(ids);invoke('show_views',{ids});}
+ else if(mode==='mail'){const a=prefs.accounts[prefs.account];touch(['mail-'+a.id]);invoke('show_view',{id:'mail-'+a.id,url:a.url});}
+ else{const id=currentId();touch([id]);invoke('show_view',{id,url:null});}
+}
 function sync(){
  document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
- [...$('bottom').children].forEach((b,i)=>b.classList.toggle('on',mode==='muse'&&i===slot));
+ [...$('bottom').children].forEach((b,i)=>b.classList.toggle('on',i<6?(mode==='muse'&&i===slot):mode==='all'));
  $('addr').classList.toggle('show',mode==='surf');
- $('status').textContent=mode==='muse'?'Muse Number '+order[slot]:MODES.find(m=>m[0]===mode)[1];
+ $('status').textContent=mode==='all'?'All Muses '+prefs.set.join('-'):mode==='muse'?'Muse Number '+order[slot]:MODES.find(m=>m[0]===mode)[1];
+ renderStrip();
 }
+function renderStrip(){
+ const strip=$('strip');strip.className=stripOpen()?'open':'';strip.innerHTML='';
+ if(mode==='surf'){
+  prefs.tabs.forEach((t,i)=>{const b=document.createElement('button');b.className='chip'+(i===prefs.tab?' on':'');
+   b.innerHTML=(t.pinned?'📌 ':'')+escapeHtml(t.title||t.url)+'<span class="x" data-x="'+i+'">×</span>';
+   b.onclick=e=>{if(e.target.dataset.x!==undefined&&!t.pinned){closeTab(i);}else{prefs.tab=i;$('addr').value=t.url;show();invoke('nav_view',{id:'surf',action:'goto',url:t.url});}};
+   b.oncontextmenu=e=>{e.preventDefault();t.pinned=!t.pinned;prefs.tabs.sort((a,b2)=>(b2.pinned?1:0)-(a.pinned?1:0));prefs.tab=prefs.tabs.indexOf(t);savePrefs();renderStrip();};
+   strip.appendChild(b);});
+  const add=document.createElement('button');add.className='chip';add.textContent='+ New tab';add.onclick=()=>openSurfTab('https://www.google.com','Google');strip.appendChild(add);
+  const sites=document.createElement('button');sites.className='chip';sites.textContent='Sites ▾';sites.onclick=()=>openPanel('sites');strip.appendChild(sites);
+  const hint=document.createElement('span');hint.style.color='var(--muted)';hint.style.fontSize='12px';hint.textContent='Right-click a tab to pin it';strip.appendChild(hint);
+ }else if(mode==='mail'){
+  prefs.accounts.forEach((a,i)=>{const b=document.createElement('button');b.className='chip'+(i===prefs.account?' on':'');b.textContent=a.name;
+   b.onclick=()=>{prefs.account=i;show();};strip.appendChild(b);});
+  const add=document.createElement('button');add.className='chip';add.textContent='+ Account';add.onclick=()=>openPanel('account');strip.appendChild(add);
+ }else if(mode==='all'){
+  const label=document.createElement('span');label.textContent='Showing';label.style.color='var(--muted)';strip.appendChild(label);
+  prefs.set.forEach((n,pos)=>{const sel=document.createElement('select');
+   order.forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent='Muse Number '+m;o.selected=m===n;sel.appendChild(o);});
+   sel.onchange=()=>{const v=+sel.value;const other=prefs.set.indexOf(v);if(other>=0)prefs.set[other]=prefs.set[pos];prefs.set[pos]=v;show();};
+   strip.appendChild(sel);});
+  const swap=document.createElement('button');swap.className='chip';swap.textContent='Other three';swap.onclick=()=>{prefs.set=order.filter(n=>!prefs.set.includes(n));show();};strip.appendChild(swap);
+ }
+ applyPrefs();
+}
+function escapeHtml(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function closeTab(i){prefs.tabs.splice(i,1);if(!prefs.tabs.length)prefs.tabs=[{url:'https://www.google.com',title:'Google',pinned:false}];prefs.tab=Math.min(prefs.tab,prefs.tabs.length-1);savePrefs();renderStrip();}
+function openSurfTab(url,title){prefs.tabs.push({url,title:title||url,pinned:false});prefs.tab=prefs.tabs.length-1;mode='surf';show();invoke('nav_view',{id:'surf',action:'goto',url});$('addr').value=url;}
 MODES.forEach(([id,label])=>{const b=document.createElement('button');b.dataset.mode=id;b.innerHTML=icons[id]+label;b.onclick=()=>{mode=id;show();};$('modes').appendChild(b);});
 order.forEach((n,i)=>{const b=document.createElement('button');b.className='tab';b.innerHTML='<span class="badge">'+n+'</span>Muse Number '+n;b.onclick=()=>{slot=i;mode='muse';show();};$('bottom').appendChild(b);});
+const allBtn=document.createElement('button');allBtn.className='tab';allBtn.innerHTML='<span class="badge">✦</span>All Muses';allBtn.onclick=()=>{mode='all';show();};$('bottom').appendChild(allBtn);
 function nav(action,url){invoke('nav_view',{id:currentId(),action,url:url||null});}
 $('back').onclick=()=>nav('back');$('fwd').onclick=()=>nav('forward');$('reload').onclick=()=>nav('reload');
-$('addr').addEventListener('keydown',e=>{if(e.key==='Enter'){let v=e.target.value.trim();if(!v)return;if(!/^https?:\/\//i.test(v))v=/^[^\s]+\.[^\s]+$/.test(v)?'https://'+v:'https://www.google.com/search?q='+encodeURIComponent(v);nav('goto',v);}});
+$('addr').addEventListener('keydown',e=>{if(e.key==='Enter'){let v=e.target.value.trim();if(!v)return;if(!/^https?:\/\//i.test(v))v=/^[^\s]+\.[^\s]+$/.test(v)?'https://'+v:'https://www.google.com/search?q='+encodeURIComponent(v);openSurfTab(v,v);}});
+async function refreshAll(){try{const n=await invoke('refresh_all');$('status').textContent='Refreshed '+n+' instances';show();}catch(e){$('status').textContent='Refresh failed: '+e;}}
+$('refresh-all-btn').onclick=refreshAll;
+$('dictate-btn').onclick=async()=>{$('status').textContent='Voice typing on, speak now';try{await invoke('dictate');}catch(e){$('status').textContent='Dictate failed: '+e;}};
+$('voice-btn').onclick=()=>openPanel('voice');
 function closePanel(){panel=null;$('panel').className='';$('panel').innerHTML='';applyPrefs();}
-function openPanel(kind){if(panel===kind)return closePanel();panel=kind;$('panel').className='open';kind==='palette'?renderPalette():renderSettings();applyPrefs();}
+function openPanel(kind){if(panel===kind)return closePanel();panel=kind;$('panel').className='open';
+ ({palette:renderPalette,settings:renderSettings,sites:renderSites,voice:renderVoice,account:renderAccount}[kind]||renderSettings)();applyPrefs();}
 $('palette-btn').onclick=()=>openPanel('palette');
 $('settings-btn').onclick=()=>openPanel('settings');
 function renderSettings(){
  const accents=['#2dd4bf','#f43f5e','#f59e0b','#8b5cf6','#38bdf8','#a3e635'];
- $('panel').innerHTML='<h3>Appearance</h3><div class="row"><label>Accent</label>'+accents.map(a=>'<button class="swatch'+(prefs.accent===a?' on':'')+'" data-accent="'+a+'" style="background:'+a+'" title="'+a+'"></button>').join('')+'</div>'
+ $('panel').innerHTML='<h3>Appearance</h3><div class="row"><label>Accent</label>'+accents.map(a=>'<button class="swatch'+(prefs.accent===a?' on':'')+'" data-accent="'+a+'" style="background:'+a+'"></button>').join('')+'</div>'
  +'<div class="row"><label>Density</label><button data-set="compact" data-val="false" class="'+(!prefs.compact?'on':'')+'">Comfortable</button><button data-set="compact" data-val="true" class="'+(prefs.compact?'on':'')+'">Compact</button></div>'
- +'<div class="row"><label>Muse bar</label><button data-set="bottom" data-val="true" class="'+(prefs.bottom?'on':'')+'">Bottom tabs on</button><button data-set="bottom" data-val="false" class="'+(!prefs.bottom?'on':'')+'">Hidden, Ctrl+1 to 6</button></div>';
+ +'<div class="row"><label>Muse bar</label><button data-set="bottom" data-val="true" class="'+(prefs.bottom?'on':'')+'">Bottom tabs on</button><button data-set="bottom" data-val="false" class="'+(!prefs.bottom?'on':'')+'">Hidden, Ctrl+1 to 6</button></div>'
+ +'<div class="row"><label>Hibernate</label><button data-set="hibernate" data-val="true" class="'+(prefs.hibernate?'on':'')+'">Hidden Muses sleep after '+prefs.hibernateMin+' min</button><button data-set="hibernate" data-val="false" class="'+(!prefs.hibernate?'on':'')+'">Keep all awake</button></div>'
+ +'<div class="row"><label>Spellcheck</label><span style="color:var(--muted)">On in every text field. Right-click a misspelled word for suggestions, copy, and paste.</span></div>';
  $('panel').querySelectorAll('[data-accent]').forEach(b=>b.onclick=()=>{prefs.accent=b.dataset.accent;savePrefs();renderSettings();});
  $('panel').querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{prefs[b.dataset.set]=b.dataset.val==='true';savePrefs();renderSettings();});
 }
+function renderSites(){
+ const groups=window.SURF_SITES||[];const total=groups.reduce((a,g)=>a+g.sites.length,0);
+ $('panel').innerHTML='<h3>Sites, '+total+' sites, every one opens in a new tab</h3><input id="palette-input" placeholder="Search sites"><div id="palette-list" style="max-height:230px"></div>';
+ const input=$('palette-input'),list=$('palette-list');
+ function draw(q){list.innerHTML='';groups.forEach(g=>{const hits=g.sites.filter(s=>!q||s.name.toLowerCase().includes(q));if(!hits.length)return;
+  const h=document.createElement('div');h.textContent=g.name;h.style.cssText='color:var(--muted);font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin:8px 0 4px';list.appendChild(h);
+  hits.forEach(s=>{const b=document.createElement('button');b.textContent=s.name;b.onclick=()=>{closePanel();openSurfTab(s.url,s.name);};list.appendChild(b);});});}
+ input.oninput=()=>draw(input.value.toLowerCase());draw('');input.focus();
+}
+function renderVoice(){
+ $('panel').innerHTML='<h3>Voice</h3><textarea id="voice-text" placeholder="Type or dictate here, then insert it into the current Muse, or read it aloud"></textarea>'
+ +'<div class="row" style="margin-top:10px"><button id="v-dictate">Dictate (Windows voice typing)</button><button id="v-insert">Insert into current view</button><button id="v-speak">Read aloud</button><button id="v-stop">Stop</button></div>';
+ $('v-dictate').onclick=async()=>{$('voice-text').focus();await invoke('dictate');};
+ $('v-insert').onclick=()=>{invoke('insert_text',{id:currentId(),text:$('voice-text').value});closePanel();};
+ $('v-speak').onclick=()=>invoke('speak',{text:$('voice-text').value});
+ $('v-stop').onclick=()=>invoke('stop_speak');
+}
+function renderAccount(){
+ const services=[['Gmail','https://mail.google.com/'],['Outlook','https://outlook.live.com/mail/'],['Yahoo Mail','https://mail.yahoo.com/'],['Proton Mail','https://mail.proton.me/'],['iCloud Mail','https://www.icloud.com/mail']];
+ $('panel').innerHTML='<h3>Add mail account</h3><div class="row"><label>Name</label><input id="acc-name" placeholder="GM1" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:7px 10px;font:inherit"></div>'
+ +'<div class="row"><label>Service</label><select id="acc-service">'+services.map(s=>'<option value="'+s[1]+'">'+s[0]+'</option>').join('')+'</select><button id="acc-add" class="on">Add account</button></div>'
+ +'<div class="row"><span style="color:var(--muted)">Each account gets its own isolated session, like MuseAi-Mail sub-accounts.</span></div>';
+ $('acc-add').onclick=()=>{const name=$('acc-name').value.trim()||'GM'+(prefs.accounts.length+1);
+  prefs.accounts.push({id:'acc'+Date.now(),name,url:$('acc-service').value});prefs.account=prefs.accounts.length-1;closePanel();mode='mail';show();};
+}
 const ACTIONS=[
  ...order.map((n,i)=>['Show Muse Number '+n,()=>{slot=i;mode='muse';show();}]),
+ ['All Muses, three side by side',()=>{mode='all';show();}],
+ ['Showing 3-5-6',()=>{prefs.set=[3,5,6];mode='all';show();}],
+ ['Showing 1-5-3',()=>{prefs.set=[1,5,3];mode='all';show();}],
+ ['Showing 2-6-1',()=>{prefs.set=[2,6,1];mode='all';show();}],
  ...MODES.map(([id,label])=>['Open '+label,()=>{mode=id;show();}]),
- ['Reload current view',()=>nav('reload')],['Back',()=>nav('back')],['Forward',()=>nav('forward')],['Home',()=>nav('home')],
+ ['Surf Fed sites dropdown',()=>{mode='surf';show();openPanel('sites');}],
+ ['New Surf Fed tab',()=>openSurfTab('https://www.google.com','Google')],
+ ['Pin or unpin current Surf Fed tab',()=>{const t=prefs.tabs[prefs.tab];t.pinned=!t.pinned;savePrefs();renderStrip();}],
+ ['Dictate, Windows voice typing',()=>invoke('dictate')],
+ ['Voice panel, read aloud',()=>openPanel('voice')],
+ ['Reload current view',()=>nav('reload')],['Refresh all instances',()=>refreshAll()],['Back',()=>nav('back')],['Forward',()=>nav('forward')],['Home',()=>nav('home')],
  ['Toggle compact density',()=>{prefs.compact=!prefs.compact;savePrefs();}],
  ['Toggle Muse bottom bar',()=>{prefs.bottom=!prefs.bottom;savePrefs();}],
+ ['Toggle hibernate hidden Muses',()=>{prefs.hibernate=!prefs.hibernate;savePrefs();}],
  ['Appearance settings',()=>openPanel('settings')]];
 function renderPalette(){
  $('panel').innerHTML='<input id="palette-input" placeholder="Type a command"><div id="palette-list"></div>';
@@ -114,11 +208,26 @@ function renderPalette(){
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&panel)return closePanel();
  if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();openPanel('palette');}
+ else if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='r'){e.preventDefault();refreshAll();}
  else if(e.ctrlKey&&e.key.toLowerCase()==='r'){e.preventDefault();nav('reload');}
- else if(e.ctrlKey&&/^[1-6]$/.test(e.key)){const i=order.indexOf(+e.key);slot=i;mode='muse';show();}
- else if(e.ctrlKey&&e.key==='Tab'){e.preventDefault();const i=MODES.findIndex(m=>m[0]===mode);mode=MODES[(i+1)%MODES.length][0];show();}
+ else if(e.ctrlKey&&/^[1-6]$/.test(e.key)){slot=order.indexOf(+e.key);mode='muse';show();}
+ else if(e.ctrlKey&&e.key==='Tab'){e.preventDefault();const ids=MODES.map(m=>m[0]);mode=ids[(ids.indexOf(mode)+1)%ids.length];show();}
  else if(e.altKey&&e.key==='ArrowLeft')nav('back');
  else if(e.altKey&&e.key==='ArrowRight')nav('forward');
 });
+if(window.__TAURI__.event&&window.__TAURI__.event.listen){
+ window.__TAURI__.event.listen('open-surf',e=>{openSurfTab(e.payload,e.payload);});
+}
+setInterval(()=>{ // hibernate hidden Muses, one cheap check a minute
+ if(!prefs.hibernate)return;
+ const now=Date.now(),limit=prefs.hibernateMin*60*1000;
+ order.forEach(n=>{const id='muse'+n;const visible=(mode==='muse'&&order[slot]===n)||(mode==='all'&&prefs.set.includes(n));
+  if(!visible&&lastSeen[id]&&now-lastSeen[id]>limit){invoke('hibernate_view',{id});delete lastSeen[id];}});
+},60000);
+fetch('https://api.github.com/repos/MuseAiBot/Muse-Number-Three-Plus-Three-Lite/releases/latest')
+ .then(r=>r.json()).then(d=>{const latest=(d.tag_name||'').replace('v','');
+  if(latest&&latest!==VERSION){$('status').textContent='Update '+latest+' available, click';$('status').style.cursor='pointer';
+   $('status').onclick=()=>openSurfTab(d.html_url,'Lite update');}}).catch(()=>{});
+if(mode==='surf')$('addr').value=prefs.tabs[prefs.tab].url;
 applyPrefs();show();
 </script></body></html>
