@@ -1,18 +1,18 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Muse Number Three Plus Three Lite</title>
 <style>
-:root{--accent:#2dd4bf;--bg:#0c0e11;--bar:#11141a;--bar2:#161a21;--line:#232933;--text:#eceff3;--muted:#98a2b3;--top:52px;--bottom:56px;--radius:10px}
+:root{--accent:#2dd4bf;--bg:#0c0e11;--bar:#11141a;--bar2:#161a21;--line:#232933;--text:#eceff3;--muted:#98a2b3;--top:60px;--bottom:64px;--radius:10px}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--text);font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow:hidden;font-size:14px;-webkit-font-smoothing:antialiased}
-button{font:inherit;background:transparent;color:var(--muted);border:1px solid transparent;border-radius:var(--radius);padding:7px 13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:background-color .16s ease,color .16s ease,transform .16s ease,border-color .16s ease;white-space:nowrap}
+body{background:var(--bg);color:var(--text);font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow:hidden;font-size:15px;-webkit-font-smoothing:antialiased}
+button{font:inherit;background:transparent;color:var(--muted);border:1px solid transparent;border-radius:var(--radius);padding:9px 16px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:background-color .16s ease,color .16s ease,transform .16s ease,border-color .16s ease;white-space:nowrap}
 button:hover{background:var(--bar2);color:var(--text)}
 button:active{transform:translateY(1px)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 button.on{background:var(--bar2);color:#fff;border-color:var(--line);box-shadow:inset 0 -2px 0 var(--accent)}
-button svg{width:16px;height:16px;flex:none}
+button svg{width:18px;height:18px;flex:none}
 .icon-btn{padding:7px 9px}
 #top{height:var(--top);display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--bar);border-bottom:1px solid var(--line)}
-.brand{font-weight:800;letter-spacing:.05em;margin-right:10px;font-size:15px}
+.brand{font-weight:800;letter-spacing:.05em;margin-right:12px;font-size:17px}
 .brand b{color:var(--accent)}
 .brand span{color:var(--muted);font-weight:600}
 .modes{display:flex;gap:4px}
@@ -33,10 +33,10 @@ button svg{width:16px;height:16px;flex:none}
 #palette-list button.sel{background:var(--bar2);color:#fff}
 #bottom{position:fixed;left:0;right:0;bottom:0;height:var(--bottom);display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--bar);border-top:1px solid var(--line)}
 body.no-bottom #bottom{display:none}
-.tab{flex:1;justify-content:center;height:40px}
-.badge{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:11px;font-weight:800;transition:border-color .16s ease,color .16s ease}
+.tab{flex:1;justify-content:center;height:48px;font-size:15px}
+.badge{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:11px;font-weight:800;transition:border-color .16s ease,color .16s ease}
 button.on .badge{border-color:var(--accent);color:var(--accent)}
-body.compact{--top:44px;--bottom:46px;font-size:13px}
+body.compact{--top:48px;--bottom:50px;font-size:13px}
 body.compact .tab{height:34px}
 body.compact button{padding:5px 10px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -68,7 +68,7 @@ const order=[3,2,1,4,5,6];
 let mode='muse',slot=0,panel=null;
 const prefs=Object.assign({accent:'#2dd4bf',compact:false,bottom:true},JSON.parse(localStorage.getItem('lite-prefs')||'{}'));
 function savePrefs(){localStorage.setItem('lite-prefs',JSON.stringify(prefs));applyPrefs();}
-function chromeHeights(){const top=(prefs.compact?44:52)+(panel?panelHeight():0);const bottom=prefs.bottom?(prefs.compact?46:56):0;return[top,bottom];}
+function chromeHeights(){const top=(prefs.compact?48:60)+(panel?panelHeight():0);const bottom=prefs.bottom?(prefs.compact?50:64):0;return[top,bottom];}
 function panelHeight(){return panel==='palette'?248:196;}
 function applyPrefs(){document.documentElement.style.setProperty('--accent',prefs.accent);document.body.classList.toggle('compact',prefs.compact);document.body.classList.toggle('no-bottom',!prefs.bottom);const[t,b]=chromeHeights();invoke('set_chrome',{top:t,bottom:b});}
 function currentId(){return mode==='muse'?'muse'+order[slot]:mode;}

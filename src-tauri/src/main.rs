@@ -78,7 +78,7 @@ fn nav_view(state: State<AppState>, id: String, action: String, url: Option<Stri
 
 fn main() {
     tauri::Builder::default()
-        .manage(AppState { views: Mutex::new(HashMap::new()), chrome: Mutex::new((52.0, 56.0)) })
+        .manage(AppState { views: Mutex::new(HashMap::new()), chrome: Mutex::new((60.0, 64.0)) })
         .invoke_handler(tauri::generate_handler![show_view, set_chrome, nav_view])
         .run(tauri::generate_context!())
         .expect("error while running Muse Number Three Plus Three Lite");
