@@ -76,7 +76,7 @@ const icons={
  social:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5M16 5a3.5 3.5 0 0 1 0 6.6M18.5 15.4c1.7.7 2.7 2.2 3 4.6"/></svg>'};
 const MODES=[['muse','Muse'],['surf','Surf Fed'],['gitfed','Git-fed'],['mail','Mail'],['social','Social']];
 const order=[3,2,1,4,5,6];
-const prefs=Object.assign({accent:'#2dd4bf',compact:false,bottom:true,mode:'muse',slot:0,set:[3,2,1],hibernate:true,hibernateMin:10,
+const prefs=Object.assign({accent:'#2dd4bf',compact:false,bottom:true,mode:'muse',slot:0,set:[3,2,1],hibernate:true,hibernateMin:5,keepAwake:[],
  tabs:[{url:'https://www.google.com',title:'Google',pinned:false}],tab:0,
  accounts:[{id:'hun',name:'HUN',url:'https://mail.google.com/'},{id:'tat',name:'TAT',url:'https://mail.google.com/'},{id:'ol1',name:'OL1',url:'https://outlook.live.com/mail/'}],account:0},
  JSON.parse(localStorage.getItem('lite-prefs')||'{}'));
@@ -146,7 +146,13 @@ function escapeHtml(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>
 function closeTab(i){prefs.tabs.splice(i,1);if(!prefs.tabs.length)prefs.tabs=[{url:'https://www.google.com',title:'Google',pinned:false}];prefs.tab=Math.min(prefs.tab,prefs.tabs.length-1);savePrefs();renderStrip();}
 function openSurfTab(url,title){prefs.tabs.push({url,title:title||url,pinned:false});prefs.tab=prefs.tabs.length-1;mode='surf';show();invoke('nav_view',{id:'surf',action:'goto',url});$('addr').value=url;}
 MODES.forEach(([id,label])=>{const b=document.createElement('button');b.dataset.mode=id;b.innerHTML=icons[id]+label;b.onclick=()=>{mode=id;show();};$('modes').appendChild(b);});
-order.forEach((n,i)=>{const b=document.createElement('button');b.className='tab';b.innerHTML='<span class="badge">'+n+'</span>Muse Number '+n;b.onclick=()=>{slot=i;mode='muse';show();};$('bottom').appendChild(b);});
+order.forEach((n,i)=>{const b=document.createElement('button');b.className='tab';b.innerHTML='<span class="badge">'+n+'</span>Muse Number '+n;b.onclick=()=>{slot=i;mode='muse';show();};
+ b.oncontextmenu=e=>{e.preventDefault();const id='muse'+n;
+  if(prefs.keepAwake.includes(n)){prefs.keepAwake=prefs.keepAwake.filter(x=>x!==n);invoke('hibernate_view',{id});$('status').textContent='Muse Number '+n+' sleeping, RAM freed';}
+  else{prefs.keepAwake.push(n);$('status').textContent='Muse Number '+n+' kept awake, right-click again to sleep it';}
+  savePrefs();};
+ b.title='Right-click: sleep this Muse now, or keep it awake';
+ $('bottom').appendChild(b);});
 const allBtn=document.createElement('button');allBtn.className='tab';allBtn.innerHTML='<span class="badge">✦</span>All Muses';allBtn.onclick=()=>{mode='all';show();};$('bottom').appendChild(allBtn);
 const slideBtn=document.createElement('button');slideBtn.className='tab';slideBtn.innerHTML='<span class="badge">↔</span>Slide';slideBtn.onclick=()=>{mode='slide';show();};$('bottom').appendChild(slideBtn);
 function nav(action,url){invoke('nav_view',{id:currentId(),action,url:url||null});}
@@ -238,7 +244,7 @@ setInterval(()=>{ // hibernate hidden Muses, one cheap check a minute
  if(!prefs.hibernate)return;
  const now=Date.now(),limit=prefs.hibernateMin*60*1000;
  order.forEach(n=>{const id='muse'+n;const visible=(mode==='muse'&&order[slot]===n)||(mode==='all'&&prefs.set.includes(n));
-  if(!visible&&lastSeen[id]&&now-lastSeen[id]>limit){invoke('hibernate_view',{id});delete lastSeen[id];}});
+  if(!visible&&!(prefs.keepAwake||[]).includes(n)&&lastSeen[id]&&now-lastSeen[id]>limit){invoke('hibernate_view',{id});delete lastSeen[id];}});
 },60000);
 fetch('https://api.github.com/repos/MuseAiBot/Muse-Number-Three-Plus-Three-Lite/releases/latest')
  .then(r=>r.json()).then(d=>{const latest=(d.tag_name||'').replace('v','');
