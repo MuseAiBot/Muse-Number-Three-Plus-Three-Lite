@@ -92,7 +92,7 @@ function touch(ids){ids.forEach(id=>lastSeen[id]=Date.now());}
 function show(){
  sync();savePrefs();
  if(mode==='all'){const ids=prefs.set.map(n=>'muse'+n);touch(ids);invoke('show_views',{ids});}
- else if(mode==='slide'){const ids=order.map(n=>'muse'+n);touch(ids);invoke('show_views',{ids});invoke('set_slide',{offset:prefs.slide||0});}
+ else if(mode==='slide'){const ids=(prefs.slideOrder||order).map(n=>'muse'+n);touch(ids);invoke('show_views',{ids});invoke('set_slide',{offset:prefs.slide||0});}
  else if(mode==='mail'){const a=prefs.accounts[prefs.account];touch(['mail-'+a.id]);invoke('show_view',{id:'mail-'+a.id,url:a.url});}
  else{const id=currentId();touch([id]);invoke('show_view',{id,url:null});}
 }
@@ -133,7 +133,12 @@ function renderStrip(){
   range.oninput=()=>{prefs.slide=+range.value;invoke('set_slide',{offset:prefs.slide});};strip.appendChild(range);
   const next=document.createElement('button');next.className='chip';next.textContent='Slide right ▶';
   next.onclick=()=>{prefs.slide=Math.min(3,(prefs.slide||0)+1);invoke('set_slide',{offset:prefs.slide});savePrefs();renderStrip();};strip.appendChild(next);
-  const label=document.createElement('span');label.style.color='var(--muted)';label.textContent='All 6 in one line, 3 on screen, drag to slide';strip.appendChild(label);
+  const label=document.createElement('span');label.style.color='var(--muted)';label.textContent='Order:';strip.appendChild(label);
+  if(!prefs.slideOrder)prefs.slideOrder=[...order];
+  prefs.slideOrder.forEach((n,pos)=>{const sel=document.createElement('select');
+   order.forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=m;o.selected=m===n;sel.appendChild(o);});
+   sel.onchange=()=>{const v=+sel.value;const other=prefs.slideOrder.indexOf(v);prefs.slideOrder[other]=prefs.slideOrder[pos];prefs.slideOrder[pos]=v;show();};
+   strip.appendChild(sel);});
  }
  applyPrefs();
 }

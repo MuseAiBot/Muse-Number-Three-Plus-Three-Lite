@@ -227,7 +227,7 @@ fn toggle_window(app: &AppHandle) {
 
 fn main() {
     tauri::Builder::default()
-        .manage(AppState { views: Mutex::new(HashMap::new()), chrome: Mutex::new((60.0, 64.0)), visible: Mutex::new(vec![]), speaker: Mutex::new(None) })
+        .manage(AppState { views: Mutex::new(HashMap::new()), chrome: Mutex::new((60.0, 64.0)), visible: Mutex::new(vec![]), speaker: Mutex::new(None), slide: Mutex::new(0.0) })
         .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(|app, _shortcut, event| {
             if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed { toggle_window(app); }
         }).build())
