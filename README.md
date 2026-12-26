@@ -1,18 +1,11 @@
 # Muse Number Three Plus Three Lite
 
-Lightweight Windows 11 multi-Muse cockpit. Six Muse slots, Surf Fed, Git-fed, Mail, Social.
+Stripped lightweight Windows 11 multi-Muse cockpit. Bulk features live in the original Electron version, not here.
 
-Built with Tauri and the WebView2 engine already in Windows 11. No bundled Chromium, so the installer and idle memory stay small compared with the Electron build.
+Kept: 6 Muse slots with separate sessions, All Muses (3 side by side, custom set), Slide (all 6 one line, switchable order), Surf Fed tabs with pinning, Git-fed, Mail (HUN/TAT/OL1), Social, Refresh all, spellcheck, manual right-click sleep, appearance.
 
-Each Muse slot keeps its own session folder, so six separate Muse logins stay separate.
+Removed in v0.3.3: voice/dictate/read aloud, tray, global hotkey, update check, Sites dropdown, add mail account, hibernate timer.
 
-Status: v0.1.0 spike. Separate logins and connector popup routing are being proven on Windows before feature parity is claimed.
+Tauri + Windows 11 WebView2, no bundled Chromium, about 2 MB installer. Unsigned: SmartScreen, More info, Run anyway.
 
-Unsigned installer: SmartScreen, More info, Run anyway.
-
-## v0.2.0 interface pass
-
-Modern monochrome chrome with real line icons, accent color picker (6 accents), comfortable/compact density, hideable Muse bottom bar, Ctrl+K command palette, back/forward/reload controls, Surf Fed address bar, Ctrl+1 to 6 by Muse number, Ctrl+Tab mode cycling. Smoothness is transform and color transitions only, 160ms, no blur, no glow, no animation timers, reduced-motion respected. Settings persist locally.
-
-## Parity rule (Git-FED, 2026-12-24)
-Correction 2026-12-24: important edits go to the ORIGINAL (heavier) version only. Lite stays lightweight.
+Versions before v0.3.2 never loaded instances, do not use them. Parity law: important edits add to the original only, Lite only edit or remove. Always publish.
