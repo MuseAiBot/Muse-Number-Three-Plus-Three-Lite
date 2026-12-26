@@ -58,16 +58,14 @@ body.compact button{padding:5px 10px}
   <button class="icon-btn" id="palette-btn" title="Command palette (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button>
   <button class="icon-btn" id="settings-btn" title="Appearance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg></button>
   <button class="icon-btn" id="refresh-all-btn" title="Refresh all instances (Ctrl+Shift+R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.3M21 3v5h-5M12 7v5l3 3"/></svg></button>
-  <button class="icon-btn" id="dictate-btn" title="Dictate into current view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-  <button class="icon-btn" id="voice-btn" title="Voice: dictate and read aloud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10v4h4l5 5V5L8 10H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button>
   <span id="status">Muse Number 3</span>
 </div>
 <div id="strip"></div><div id="panel"></div>
 <div id="bottom"></div>
-<script src="sites.js"></script><script>
+<script>
 const invoke=(cmd,args)=>{if(!window.__TAURI__||!window.__TAURI__.core){const s=document.getElementById('status');if(s)s.textContent='Error: app bridge missing';return Promise.reject('app bridge missing');}return window.__TAURI__.core.invoke(cmd,args).catch(e=>{const s=document.getElementById('status');if(s)s.textContent='Error: '+e;throw e;});};
 const $=id=>document.getElementById(id);
-const VERSION='0.3.2';
+const VERSION='0.3.3';
 const icons={
  muse:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="13" r="1" fill="currentColor"/><circle cx="15" cy="13" r="1" fill="currentColor"/></svg>',
  surf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>',
@@ -113,12 +111,10 @@ function renderStrip(){
    b.oncontextmenu=e=>{e.preventDefault();t.pinned=!t.pinned;prefs.tabs.sort((a,b2)=>(b2.pinned?1:0)-(a.pinned?1:0));prefs.tab=prefs.tabs.indexOf(t);savePrefs();renderStrip();};
    strip.appendChild(b);});
   const add=document.createElement('button');add.className='chip';add.textContent='+ New tab';add.onclick=()=>openSurfTab('https://www.google.com','Google');strip.appendChild(add);
-  const sites=document.createElement('button');sites.className='chip';sites.textContent='Sites ▾';sites.onclick=()=>openPanel('sites');strip.appendChild(sites);
   const hint=document.createElement('span');hint.style.color='var(--muted)';hint.style.fontSize='12px';hint.textContent='Right-click a tab to pin it';strip.appendChild(hint);
  }else if(mode==='mail'){
   prefs.accounts.forEach((a,i)=>{const b=document.createElement('button');b.className='chip'+(i===prefs.account?' on':'');b.textContent=a.name;
    b.onclick=()=>{prefs.account=i;show();};strip.appendChild(b);});
-  const add=document.createElement('button');add.className='chip';add.textContent='+ Account';add.onclick=()=>openPanel('account');strip.appendChild(add);
  }else if(mode==='all'){
   const label=document.createElement('span');label.textContent='Showing';label.style.color='var(--muted)';strip.appendChild(label);
   prefs.set.forEach((n,pos)=>{const sel=document.createElement('select');
@@ -160,11 +156,9 @@ $('back').onclick=()=>nav('back');$('fwd').onclick=()=>nav('forward');$('reload'
 $('addr').addEventListener('keydown',e=>{if(e.key==='Enter'){let v=e.target.value.trim();if(!v)return;if(!/^https?:\/\//i.test(v))v=/^[^\s]+\.[^\s]+$/.test(v)?'https://'+v:'https://www.google.com/search?q='+encodeURIComponent(v);openSurfTab(v,v);}});
 async function refreshAll(){try{const n=await invoke('refresh_all');show();$('status').textContent='Refreshed '+n+' instances';}catch(e){$('status').textContent='Refresh failed: '+e;}}
 $('refresh-all-btn').onclick=refreshAll;
-$('dictate-btn').onclick=async()=>{$('status').textContent='Voice typing on, speak now';try{await invoke('show_view',{id:currentId(),url:null});await invoke('dictate');}catch(e){$('status').textContent='Dictate failed: '+e;}};
-$('voice-btn').onclick=()=>openPanel('voice');
 function closePanel(){panel=null;$('panel').className='';$('panel').innerHTML='';applyPrefs();}
 function openPanel(kind){if(panel===kind)return closePanel();panel=kind;$('panel').className='open';
- ({palette:renderPalette,settings:renderSettings,sites:renderSites,voice:renderVoice,account:renderAccount}[kind]||renderSettings)();requestAnimationFrame(applyPrefs);}
+ ({palette:renderPalette,settings:renderSettings}[kind]||renderSettings)();requestAnimationFrame(applyPrefs);}
 $('palette-btn').onclick=()=>openPanel('palette');
 $('settings-btn').onclick=()=>openPanel('settings');
 function renderSettings(){
@@ -172,35 +166,9 @@ function renderSettings(){
  $('panel').innerHTML='<h3>Appearance</h3><div class="row"><label>Accent</label>'+accents.map(a=>'<button class="swatch'+(prefs.accent===a?' on':'')+'" data-accent="'+a+'" style="background:'+a+'"></button>').join('')+'</div>'
  +'<div class="row"><label>Density</label><button data-set="compact" data-val="false" class="'+(!prefs.compact?'on':'')+'">Comfortable</button><button data-set="compact" data-val="true" class="'+(prefs.compact?'on':'')+'">Compact</button></div>'
  +'<div class="row"><label>Muse bar</label><button data-set="bottom" data-val="true" class="'+(prefs.bottom?'on':'')+'">Bottom tabs on</button><button data-set="bottom" data-val="false" class="'+(!prefs.bottom?'on':'')+'">Hidden, Ctrl+1 to 6</button></div>'
- +'<div class="row"><label>Hibernate</label><button data-set="hibernate" data-val="true" class="'+(prefs.hibernate?'on':'')+'">Hidden Muses sleep after '+prefs.hibernateMin+' min</button><button data-set="hibernate" data-val="false" class="'+(!prefs.hibernate?'on':'')+'">Keep all awake</button></div>'
  +'<div class="row"><label>Spellcheck</label><span style="color:var(--muted)">On in every text field. Right-click a misspelled word for suggestions, copy, and paste.</span></div>';
  $('panel').querySelectorAll('[data-accent]').forEach(b=>b.onclick=()=>{prefs.accent=b.dataset.accent;savePrefs();renderSettings();});
  $('panel').querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{prefs[b.dataset.set]=b.dataset.val==='true';savePrefs();renderSettings();});
-}
-function renderSites(){
- const groups=window.SURF_SITES||[];const total=groups.reduce((a,g)=>a+g.sites.length,0);
- $('panel').innerHTML='<h3>Sites, '+total+' sites, every one opens in a new tab</h3><input id="palette-input" placeholder="Search sites"><div id="palette-list" style="max-height:230px"></div>';
- const input=$('palette-input'),list=$('palette-list');
- function draw(q){list.innerHTML='';groups.forEach(g=>{const hits=g.sites.filter(s=>!q||s.name.toLowerCase().includes(q));if(!hits.length)return;
-  const h=document.createElement('div');h.textContent=g.name;h.style.cssText='color:var(--muted);font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin:8px 0 4px';list.appendChild(h);
-  hits.forEach(s=>{const b=document.createElement('button');b.textContent=s.name;b.onclick=()=>{closePanel();openSurfTab(s.url,s.name);};list.appendChild(b);});});}
- input.oninput=()=>draw(input.value.toLowerCase());draw('');input.focus();
-}
-function renderVoice(){
- $('panel').innerHTML='<h3>Voice</h3><textarea id="voice-text" placeholder="Type or dictate here, then insert it into the current Muse, or read it aloud"></textarea>'
- +'<div class="row" style="margin-top:10px"><button id="v-dictate">Dictate (Windows voice typing)</button><button id="v-insert">Insert into current view</button><button id="v-speak">Read aloud</button><button id="v-stop">Stop</button></div>';
- $('v-dictate').onclick=async()=>{$('voice-text').focus();await invoke('dictate');};
- $('v-insert').onclick=()=>{invoke('insert_text',{id:currentId(),text:$('voice-text').value});closePanel();};
- $('v-speak').onclick=()=>invoke('speak',{text:$('voice-text').value});
- $('v-stop').onclick=()=>invoke('stop_speak');
-}
-function renderAccount(){
- const services=[['Gmail','https://mail.google.com/'],['Outlook','https://outlook.live.com/mail/'],['Yahoo Mail','https://mail.yahoo.com/'],['Proton Mail','https://mail.proton.me/'],['iCloud Mail','https://www.icloud.com/mail']];
- $('panel').innerHTML='<h3>Add mail account</h3><div class="row"><label>Name</label><input id="acc-name" placeholder="GM1" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:7px 10px;font:inherit"></div>'
- +'<div class="row"><label>Service</label><select id="acc-service">'+services.map(s=>'<option value="'+s[1]+'">'+s[0]+'</option>').join('')+'</select><button id="acc-add" class="on">Add account</button></div>'
- +'<div class="row"><span style="color:var(--muted)">Each account gets its own isolated session, like MuseAi-Mail sub-accounts.</span></div>';
- $('acc-add').onclick=()=>{const name=$('acc-name').value.trim()||'GM'+(prefs.accounts.length+1);
-  prefs.accounts.push({id:'acc'+Date.now(),name,url:$('acc-service').value});prefs.account=prefs.accounts.length-1;closePanel();mode='mail';show();};
 }
 const ACTIONS=[
  ...order.map((n,i)=>['Show Muse Number '+n,()=>{slot=i;mode='muse';show();}]),
@@ -209,15 +177,11 @@ const ACTIONS=[
  ['Showing 1-5-3',()=>{prefs.set=[1,5,3];mode='all';show();}],
  ['Showing 2-6-1',()=>{prefs.set=[2,6,1];mode='all';show();}],
  ...MODES.map(([id,label])=>['Open '+label,()=>{mode=id;show();}]),
- ['Surf Fed sites dropdown',()=>{mode='surf';show();openPanel('sites');}],
  ['New Surf Fed tab',()=>openSurfTab('https://www.google.com','Google')],
  ['Pin or unpin current Surf Fed tab',()=>{const t=prefs.tabs[prefs.tab];t.pinned=!t.pinned;savePrefs();renderStrip();}],
- ['Dictate, Windows voice typing',()=>invoke('dictate')],
- ['Voice panel, read aloud',()=>openPanel('voice')],
  ['Reload current view',()=>nav('reload')],['Refresh all instances',()=>refreshAll()],['Back',()=>nav('back')],['Forward',()=>nav('forward')],['Home',()=>nav('home')],
  ['Toggle compact density',()=>{prefs.compact=!prefs.compact;savePrefs();}],
  ['Toggle Muse bottom bar',()=>{prefs.bottom=!prefs.bottom;savePrefs();}],
- ['Toggle hibernate hidden Muses',()=>{prefs.hibernate=!prefs.hibernate;savePrefs();}],
  ['Appearance settings',()=>openPanel('settings')]];
 function renderPalette(){
  $('panel').innerHTML='<input id="palette-input" placeholder="Type a command"><div id="palette-list"></div>';
@@ -240,16 +204,6 @@ document.addEventListener('keydown',e=>{
 if(window.__TAURI__.event&&window.__TAURI__.event.listen){
  window.__TAURI__.event.listen('open-surf',e=>{openSurfTab(e.payload,e.payload);});
 }
-setInterval(()=>{ // hibernate hidden Muses, one cheap check a minute
- if(!prefs.hibernate)return;
- const now=Date.now(),limit=prefs.hibernateMin*60*1000;
- order.forEach(n=>{const id='muse'+n;const visible=(mode==='muse'&&order[slot]===n)||(mode==='all'&&prefs.set.includes(n));
-  if(!visible&&!(prefs.keepAwake||[]).includes(n)&&lastSeen[id]&&now-lastSeen[id]>limit){invoke('hibernate_view',{id});delete lastSeen[id];}});
-},60000);
-fetch('https://api.github.com/repos/MuseAiBot/Muse-Number-Three-Plus-Three-Lite/releases/latest')
- .then(r=>r.json()).then(d=>{const latest=(d.tag_name||'').replace('v','');
-  if(latest&&latest!==VERSION){$('status').textContent='Update '+latest+' available, click';$('status').style.cursor='pointer';
-   $('status').onclick=()=>openSurfTab(d.html_url,'Lite update');}}).catch(()=>{});
 if(mode==='surf')$('addr').value=prefs.tabs[prefs.tab].url;
 applyPrefs();show();
 </script></body></html>

@@ -1,6 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use std::collections::HashMap;
-use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, WebviewBuilder, WebviewUrl};
@@ -9,7 +8,6 @@ struct AppState {
     views: Mutex<HashMap<String, tauri::Webview>>,
     chrome: Mutex<(f64, f64)>,
     visible: Mutex<Vec<String>>,
-    speaker: Mutex<Option<Child>>,
     slide: Mutex<f64>,
     creating: Mutex<()>,
 }
@@ -178,79 +176,9 @@ async fn refresh_all(app: AppHandle, state: State<'_, AppState>) -> Result<usize
     Ok(count)
 }
 
-#[tauri::command]
-fn insert_text(state: State<'_, AppState>, id: String, text: String) -> Result<(), String> {
-    let views = state.views.lock().unwrap();
-    let view = views.get(&id).ok_or("view not open yet")?;
-    let js = format!(
-        "(()=>{{const t={};const el=document.activeElement;if(el&&(el.tagName==='TEXTAREA'||el.tagName==='INPUT'||el.isContentEditable)){{document.execCommand('insertText',false,t);}}else{{navigator.clipboard&&navigator.clipboard.writeText(t);}}}})()",
-        serde_json::to_string(&text).unwrap()
-    );
-    view.eval(&js).map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-fn speak(state: State<'_, AppState>, text: String) -> Result<(), String> {
-    let mut slot = state.speaker.lock().unwrap();
-    if let Some(mut old) = slot.take() { let _ = old.kill(); }
-    let child = Command::new("powershell")
-        .args(["-NoProfile", "-Command", "Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.Speak($env:LITE_SPEAK_TEXT)"])
-        .env("LITE_SPEAK_TEXT", text)
-        .stdout(Stdio::null()).stderr(Stdio::null())
-        .spawn().map_err(|e| e.to_string())?;
-    *slot = Some(child);
-    Ok(())
-}
-
-#[tauri::command]
-fn stop_speak(state: State<'_, AppState>) -> Result<(), String> {
-    if let Some(mut old) = state.speaker.lock().unwrap().take() { let _ = old.kill(); }
-    Ok(())
-}
-
-#[tauri::command]
-async fn dictate() -> Result<String, String> {
-    // Windows 11 voice typing (Win+H) into the focused field. The old
-    // dictation path did not work on Git-FED's machine; this uses the
-    // operating system's own dictation, same engine as the Muse record button.
-    tauri::async_runtime::spawn_blocking(|| {
-        let ps = "Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public class K{[DllImport(\"user32.dll\")]public static extern void keybd_event(byte b,byte s,uint f,UIntPtr e);}'; [K]::keybd_event(0x5B,0,0,[UIntPtr]::Zero); [K]::keybd_event(0x48,0,0,[UIntPtr]::Zero); [K]::keybd_event(0x48,0,2,[UIntPtr]::Zero); [K]::keybd_event(0x5B,0,2,[UIntPtr]::Zero)";
-        Command::new("powershell").args(["-NoProfile", "-Command", ps]).output().map_err(|e| e.to_string())?;
-        Ok("voice-typing".to_string())
-    }).await.map_err(|e| e.to_string())?
-}
-
-fn toggle_window(app: &AppHandle) {
-    if let Some(w) = app.get_window("main") {
-        if w.is_visible().unwrap_or(false) { let _ = w.hide(); }
-        else { let _ = w.show(); let _ = w.set_focus(); }
-    }
-}
-
 fn main() {
     tauri::Builder::default()
-        .manage(AppState { views: Mutex::new(HashMap::new()), chrome: Mutex::new((60.0, 64.0)), visible: Mutex::new(vec![]), speaker: Mutex::new(None), slide: Mutex::new(0.0), creating: Mutex::new(()) })
-        .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(|app, _shortcut, event| {
-            if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed { toggle_window(app); }
-        }).build())
-        .setup(|app| {
-            use tauri::menu::{Menu, MenuItem};
-            use tauri::tray::TrayIconBuilder;
-            use tauri_plugin_global_shortcut::GlobalShortcutExt;
-            let show = MenuItem::with_id(app, "show", "Show / Hide", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show, &quit])?;
-            let mut tray = TrayIconBuilder::new().menu(&menu).tooltip("Muse Number Three Plus Three Lite")
-                .on_menu_event(|app, event| match event.id.as_ref() {
-                    "show" => toggle_window(app),
-                    "quit" => app.exit(0),
-                    _ => {}
-                });
-            if let Some(icon) = app.default_window_icon() { tray = tray.icon(icon.clone()); }
-            tray.build(app)?;
-            let _ = app.global_shortcut().register("ctrl+alt+space");
-            Ok(())
-        })
+        .manage(AppState { views: Mutex::new(HashMap::new()), chrome: Mutex::new((60.0, 64.0)), visible: Mutex::new(vec![]), slide: Mutex::new(0.0), creating: Mutex::new(()) })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Resized(_) = event {
                 if let Some(state) = window.try_state::<AppState>() {
@@ -258,7 +186,7 @@ fn main() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![show_view, show_views, set_slide, hibernate_view, set_chrome, nav_view, refresh_all, insert_text, speak, stop_speak, dictate])
+        .invoke_handler(tauri::generate_handler![show_view, show_views, set_slide, hibernate_view, set_chrome, nav_view, refresh_all])
         .run(tauri::generate_context!())
         .expect("error while running Muse Number Three Plus Three Lite");
 }
