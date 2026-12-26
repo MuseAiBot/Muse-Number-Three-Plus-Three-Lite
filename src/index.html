@@ -65,7 +65,7 @@ body.compact button{padding:5px 10px}
 <div id="strip"></div><div id="panel"></div>
 <div id="bottom"></div>
 <script src="sites.js"></script><script>
-const invoke=(cmd,args)=>window.__TAURI__.core.invoke(cmd,args).catch(e=>{const s=document.getElementById('status');if(s)s.textContent='Error: '+e;throw e;});
+const invoke=(cmd,args)=>{if(!window.__TAURI__||!window.__TAURI__.core){const s=document.getElementById('status');if(s)s.textContent='Error: app bridge missing';return Promise.reject('app bridge missing');}return window.__TAURI__.core.invoke(cmd,args).catch(e=>{const s=document.getElementById('status');if(s)s.textContent='Error: '+e;throw e;});};
 const $=id=>document.getElementById(id);
 const VERSION='0.3.1';
 const icons={

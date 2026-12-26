@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use tauri::webview::NewWindowResponse;
-use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, WebviewBuilder, WebviewUrl, Window};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, WebviewBuilder, WebviewUrl};
 
 struct AppState {
     views: Mutex<HashMap<String, tauri::Webview>>,
@@ -11,6 +11,7 @@ struct AppState {
     visible: Mutex<Vec<String>>,
     speaker: Mutex<Option<Child>>,
     slide: Mutex<f64>,
+    creating: Mutex<()>,
 }
 
 fn url_for(id: &str) -> &'static str {
@@ -32,6 +33,7 @@ fn is_auth_or_connect(url: &tauri::Url) -> bool {
 }
 
 fn ensure_view(app: &AppHandle, state: &AppState, id: &str, url: Option<String>) -> Result<(), String> {
+    let _creating = state.creating.lock().unwrap();
     if state.views.lock().unwrap().contains_key(id) { return Ok(()); }
     let window = app.get_window("main").ok_or("no main window")?;
     let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("sessions").join(id);
@@ -121,13 +123,13 @@ async fn show_views(app: AppHandle, state: State<'_, AppState>, ids: Vec<String>
 }
 
 #[tauri::command]
-fn set_slide(app: AppHandle, state: State<AppState>, offset: f64) {
+async fn set_slide(app: AppHandle, state: State<'_, AppState>, offset: f64) {
     *state.slide.lock().unwrap() = offset.clamp(0.0, 3.0);
     relayout(&app, &state);
 }
 
 #[tauri::command]
-fn hibernate_view(state: State<AppState>, id: String) -> Result<bool, String> {
+async fn hibernate_view(state: State<'_, AppState>, id: String) -> Result<bool, String> {
     if state.visible.lock().unwrap().contains(&id) { return Ok(false); }
     if let Some(view) = state.views.lock().unwrap().remove(&id) {
         let _ = view.close();
@@ -137,14 +139,14 @@ fn hibernate_view(state: State<AppState>, id: String) -> Result<bool, String> {
 }
 
 #[tauri::command]
-fn set_chrome(app: AppHandle, state: State<AppState>, top: f64, bottom: f64) -> Result<(), String> {
+async fn set_chrome(app: AppHandle, state: State<'_, AppState>, top: f64, bottom: f64) -> Result<(), String> {
     *state.chrome.lock().unwrap() = (top, bottom);
     relayout(&app, &state);
     Ok(())
 }
 
 #[tauri::command]
-fn nav_view(state: State<AppState>, id: String, action: String, url: Option<String>) -> Result<(), String> {
+fn nav_view(state: State<'_, AppState>, id: String, action: String, url: Option<String>) -> Result<(), String> {
     let views = state.views.lock().unwrap();
     let view = views.get(&id).ok_or("view not open yet")?;
     match action.as_str() {
@@ -162,7 +164,7 @@ fn nav_view(state: State<AppState>, id: String, action: String, url: Option<Stri
 }
 
 #[tauri::command]
-fn refresh_all(app: AppHandle, state: State<AppState>) -> Result<usize, String> {
+async fn refresh_all(app: AppHandle, state: State<'_, AppState>) -> Result<usize, String> {
     // Some instances occasionally do not show. Reload every open instance
     // and re-run layout so blank or stuck views come back.
     let views = state.views.lock().unwrap();
@@ -176,7 +178,7 @@ fn refresh_all(app: AppHandle, state: State<AppState>) -> Result<usize, String> 
 }
 
 #[tauri::command]
-fn insert_text(state: State<AppState>, id: String, text: String) -> Result<(), String> {
+fn insert_text(state: State<'_, AppState>, id: String, text: String) -> Result<(), String> {
     let views = state.views.lock().unwrap();
     let view = views.get(&id).ok_or("view not open yet")?;
     let js = format!(
@@ -187,7 +189,7 @@ fn insert_text(state: State<AppState>, id: String, text: String) -> Result<(), S
 }
 
 #[tauri::command]
-fn speak(state: State<AppState>, text: String) -> Result<(), String> {
+fn speak(state: State<'_, AppState>, text: String) -> Result<(), String> {
     let mut slot = state.speaker.lock().unwrap();
     if let Some(mut old) = slot.take() { let _ = old.kill(); }
     let child = Command::new("powershell")
@@ -200,7 +202,7 @@ fn speak(state: State<AppState>, text: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn stop_speak(state: State<AppState>) -> Result<(), String> {
+fn stop_speak(state: State<'_, AppState>) -> Result<(), String> {
     if let Some(mut old) = state.speaker.lock().unwrap().take() { let _ = old.kill(); }
     Ok(())
 }
@@ -226,7 +228,7 @@ fn toggle_window(app: &AppHandle) {
 
 fn main() {
     tauri::Builder::default()
-        .manage(AppState { views: Mutex::new(HashMap::new()), chrome: Mutex::new((60.0, 64.0)), visible: Mutex::new(vec![]), speaker: Mutex::new(None), slide: Mutex::new(0.0) })
+        .manage(AppState { views: Mutex::new(HashMap::new()), chrome: Mutex::new((60.0, 64.0)), visible: Mutex::new(vec![]), speaker: Mutex::new(None), slide: Mutex::new(0.0), creating: Mutex::new(()) })
         .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(|app, _shortcut, event| {
             if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed { toggle_window(app); }
         }).build())
