@@ -123,9 +123,10 @@ async fn show_views(app: AppHandle, state: State<'_, AppState>, ids: Vec<String>
 }
 
 #[tauri::command]
-async fn set_slide(app: AppHandle, state: State<'_, AppState>, offset: f64) {
+async fn set_slide(app: AppHandle, state: State<'_, AppState>, offset: f64) -> Result<(), String> {
     *state.slide.lock().unwrap() = offset.clamp(0.0, 3.0);
     relayout(&app, &state);
+    Ok(())
 }
 
 #[tauri::command]
