@@ -103,7 +103,7 @@ fn relayout(app: &AppHandle, state: &AppState) {
 }
 
 #[tauri::command]
-async fn show_view(app: AppHandle, state: State<AppState>, id: String, url: Option<String>) -> Result<(), String> {
+async fn show_view(app: AppHandle, state: State<'_, AppState>, id: String, url: Option<String>) -> Result<(), String> {
     ensure_view(&app, &state, &id, url)?;
     *state.visible.lock().unwrap() = vec![id.clone()];
     relayout(&app, &state);
@@ -112,7 +112,7 @@ async fn show_view(app: AppHandle, state: State<AppState>, id: String, url: Opti
 }
 
 #[tauri::command]
-async fn show_views(app: AppHandle, state: State<AppState>, ids: Vec<String>) -> Result<(), String> {
+async fn show_views(app: AppHandle, state: State<'_, AppState>, ids: Vec<String>) -> Result<(), String> {
     if ids.len() <= 3 { *state.slide.lock().unwrap() = 0.0; }
     for id in &ids { ensure_view(&app, &state, id, None)?; }
     *state.visible.lock().unwrap() = ids;
