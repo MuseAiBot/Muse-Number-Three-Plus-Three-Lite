@@ -32,8 +32,7 @@ fn is_auth_or_connect(url: &tauri::Url) -> bool {
 }
 
 fn ensure_view(app: &AppHandle, state: &AppState, id: &str, url: Option<String>) -> Result<(), String> {
-    let mut views = state.views.lock().unwrap();
-    if views.contains_key(id) { return Ok(()); }
+    if state.views.lock().unwrap().contains_key(id) { return Ok(()); }
     let window = app.get_window("main").ok_or("no main window")?;
     let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("sessions").join(id);
     let target = url.unwrap_or_else(|| url_for(id).to_string());
@@ -44,7 +43,6 @@ fn ensure_view(app: &AppHandle, state: &AppState, id: &str, url: Option<String>)
     let win_id = id.to_string();
     let builder = WebviewBuilder::new(id, WebviewUrl::External(parsed))
         .data_directory(data_dir)
-        .auto_resize()
         .initialization_script("(()=>{const fix=()=>{document.querySelectorAll('textarea,input,[contenteditable]').forEach(el=>{el.spellcheck=true;el.setAttribute('spellcheck','true');el.lang='en-US';});};fix();new MutationObserver(fix).observe(document.documentElement,{childList:true,subtree:true});})()")
         .on_navigation(move |url| {
             if url.scheme() != "http" && url.scheme() != "https" { return false; }
@@ -78,7 +76,7 @@ fn ensure_view(app: &AppHandle, state: &AppState, id: &str, url: Option<String>)
     let pos = LogicalPosition::new(0.0, top);
     let sz = LogicalSize::new(size.width as f64 / scale, ((size.height as f64 / scale) - top - bottom).max(100.0));
     let webview = window.add_child(builder, pos, sz).map_err(|e| e.to_string())?;
-    views.insert(id.to_string(), webview);
+    state.views.lock().unwrap().insert(id.to_string(), webview);
     Ok(())
 }
 
@@ -105,7 +103,7 @@ fn relayout(app: &AppHandle, state: &AppState) {
 }
 
 #[tauri::command]
-fn show_view(app: AppHandle, state: State<AppState>, id: String, url: Option<String>) -> Result<(), String> {
+async fn show_view(app: AppHandle, state: State<AppState>, id: String, url: Option<String>) -> Result<(), String> {
     ensure_view(&app, &state, &id, url)?;
     *state.visible.lock().unwrap() = vec![id.clone()];
     relayout(&app, &state);
@@ -114,7 +112,7 @@ fn show_view(app: AppHandle, state: State<AppState>, id: String, url: Option<Str
 }
 
 #[tauri::command]
-fn show_views(app: AppHandle, state: State<AppState>, ids: Vec<String>) -> Result<(), String> {
+async fn show_views(app: AppHandle, state: State<AppState>, ids: Vec<String>) -> Result<(), String> {
     if ids.len() <= 3 { *state.slide.lock().unwrap() = 0.0; }
     for id in &ids { ensure_view(&app, &state, id, None)?; }
     *state.visible.lock().unwrap() = ids;
@@ -248,6 +246,13 @@ fn main() {
             tray.build(app)?;
             let _ = app.global_shortcut().register("ctrl+alt+space");
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Resized(_) = event {
+                if let Some(state) = window.try_state::<AppState>() {
+                    relayout(window.app_handle(), &state);
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![show_view, show_views, set_slide, hibernate_view, set_chrome, nav_view, refresh_all, insert_text, speak, stop_speak, dictate])
         .run(tauri::generate_context!())

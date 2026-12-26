@@ -65,9 +65,9 @@ body.compact button{padding:5px 10px}
 <div id="strip"></div><div id="panel"></div>
 <div id="bottom"></div>
 <script src="sites.js"></script><script>
-const invoke=window.__TAURI__.core.invoke;
+const invoke=(cmd,args)=>window.__TAURI__.core.invoke(cmd,args).catch(e=>{const s=document.getElementById('status');if(s)s.textContent='Error: '+e;throw e;});
 const $=id=>document.getElementById(id);
-const VERSION='0.3.0';
+const VERSION='0.3.1';
 const icons={
  muse:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="13" r="1" fill="currentColor"/><circle cx="15" cy="13" r="1" fill="currentColor"/></svg>',
  surf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>',
