@@ -10,6 +10,13 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Frontend syntax gate
+        shell: pwsh
+        run: |
+          $html = Get-Content src/index.html -Raw
+          $m = [regex]::Match($html, '(?s)<script>(.*)</script>')
+          $m.Groups[1].Value | Set-Content -Encoding utf8 frontend-check.js
+          node --check frontend-check.js
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
         with:

@@ -127,12 +127,13 @@ fn set_slide(app: AppHandle, state: State<AppState>, offset: f64) {
 }
 
 #[tauri::command]
-fn hibernate_view(state: State<AppState>, id: String) -> Result<(), String> {
-    if state.visible.lock().unwrap().contains(&id) { return Ok(()); }
+fn hibernate_view(state: State<AppState>, id: String) -> Result<bool, String> {
+    if state.visible.lock().unwrap().contains(&id) { return Ok(false); }
     if let Some(view) = state.views.lock().unwrap().remove(&id) {
         let _ = view.close();
+        return Ok(true);
     }
-    Ok(())
+    Ok(false)
 }
 
 #[tauri::command]

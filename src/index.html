@@ -79,15 +79,16 @@ const order=[3,2,1,4,5,6];
 const prefs=Object.assign({accent:'#2dd4bf',compact:false,bottom:true,mode:'muse',slot:0,set:[3,2,1],hibernate:true,hibernateMin:5,keepAwake:[],
  tabs:[{url:'https://www.google.com',title:'Google',pinned:false}],tab:0,
  accounts:[{id:'hun',name:'HUN',url:'https://mail.google.com/'},{id:'tat',name:'TAT',url:'https://mail.google.com/'},{id:'ol1',name:'OL1',url:'https://outlook.live.com/mail/'}],account:0},
- JSON.parse(localStorage.getItem('lite-prefs')||'{}'));
+ (()=>{try{return JSON.parse(localStorage.getItem('lite-prefs')||'{}');}catch(e){return {};}})());
+prefs.mode=['muse','surf','gitfed','mail','social','all','slide'].includes(prefs.mode)?prefs.mode:'muse';prefs.slot=Math.max(0,Math.min(5,prefs.slot|0));prefs.slide=Math.max(0,Math.min(3,+prefs.slide||0));const cleanPerm=a=>{const o=[...new Set((Array.isArray(a)?a:[]).filter(n=>order.includes(n)))];for(const n of order)if(!o.includes(n))o.push(n);return o;};prefs.set=cleanPerm(prefs.set).slice(0,3);prefs.slideOrder=cleanPerm(prefs.slideOrder);if(!Array.isArray(prefs.tabs)||!prefs.tabs.length)prefs.tabs=[{url:'https://www.google.com',title:'Google',pinned:false}];prefs.tab=Math.max(0,Math.min(prefs.tabs.length-1,prefs.tab|0));if(!Array.isArray(prefs.accounts)||!prefs.accounts.length)prefs.accounts=[{id:'hun',name:'HUN',url:'https://mail.google.com/'}];prefs.account=Math.max(0,Math.min(prefs.accounts.length-1,prefs.account|0));if(!Array.isArray(prefs.keepAwake))prefs.keepAwake=[];
 let mode=prefs.mode||'muse',slot=prefs.slot||0,panel=null;
 const lastSeen={};
 function savePrefs(){Object.assign(prefs,{mode,slot});localStorage.setItem('lite-prefs',JSON.stringify(prefs));applyPrefs();}
 function stripOpen(){return ['surf','mail','all','slide'].includes(mode);}
-function panelHeight(){return {palette:248,settings:300,sites:340,voice:240}[panel]||0;}
+function panelHeight(){const el=document.getElementById('panel');return panel&&el?el.offsetHeight:0;}
 function chromeHeights(){const top=(prefs.compact?48:60)+(stripOpen()?46:0)+(panel?panelHeight():0);const bottom=prefs.bottom?(prefs.compact?50:64):0;return[top,bottom];}
 function applyPrefs(){document.documentElement.style.setProperty('--accent',prefs.accent);document.body.classList.toggle('compact',prefs.compact);document.body.classList.toggle('no-bottom',!prefs.bottom);const[t,b]=chromeHeights();invoke('set_chrome',{top:t,bottom:b});}
-function currentId(){if(mode==='muse'||mode==='all')return'muse'+order[slot];if(mode==='mail')return'mail-'+prefs.accounts[prefs.account].id;return mode;}
+function currentId(){if(mode==='slide')return'muse'+(prefs.slideOrder||order)[Math.min(5,Math.floor(prefs.slide||0))];if(mode==='muse'||mode==='all')return'muse'+order[slot];if(mode==='mail')return'mail-'+prefs.accounts[prefs.account].id;return mode;}
 function touch(ids){ids.forEach(id=>lastSeen[id]=Date.now());}
 function show(){
  sync();savePrefs();
@@ -108,7 +109,7 @@ function renderStrip(){
  if(mode==='surf'){
   prefs.tabs.forEach((t,i)=>{const b=document.createElement('button');b.className='chip'+(i===prefs.tab?' on':'');
    b.innerHTML=(t.pinned?'📌 ':'')+escapeHtml(t.title||t.url)+'<span class="x" data-x="'+i+'">×</span>';
-   b.onclick=e=>{if(e.target.dataset.x!==undefined&&!t.pinned){closeTab(i);}else{prefs.tab=i;$('addr').value=t.url;show();invoke('nav_view',{id:'surf',action:'goto',url:t.url});}};
+   b.onclick=async e=>{if(e.target.dataset.x!==undefined&&!t.pinned){closeTab(i);}else{prefs.tab=i;$('addr').value=t.url;show();await invoke('show_view',{id:'surf',url:null});invoke('nav_view',{id:'surf',action:'goto',url:t.url});}};
    b.oncontextmenu=e=>{e.preventDefault();t.pinned=!t.pinned;prefs.tabs.sort((a,b2)=>(b2.pinned?1:0)-(a.pinned?1:0));prefs.tab=prefs.tabs.indexOf(t);savePrefs();renderStrip();};
    strip.appendChild(b);});
   const add=document.createElement('button');add.className='chip';add.textContent='+ New tab';add.onclick=()=>openSurfTab('https://www.google.com','Google');strip.appendChild(add);
@@ -125,7 +126,6 @@ function renderStrip(){
    sel.onchange=()=>{const v=+sel.value;const other=prefs.set.indexOf(v);if(other>=0)prefs.set[other]=prefs.set[pos];prefs.set[pos]=v;show();};
    strip.appendChild(sel);});
   const swap=document.createElement('button');swap.className='chip';swap.textContent='Other three';swap.onclick=()=>{prefs.set=order.filter(n=>!prefs.set.includes(n));show();};strip.appendChild(swap);
- }
  }else if(mode==='slide'){
   const prev=document.createElement('button');prev.className='chip';prev.textContent='◀ Slide left';
   prev.onclick=()=>{prefs.slide=Math.max(0,(prefs.slide||0)-1);invoke('set_slide',{offset:prefs.slide});savePrefs();renderStrip();};strip.appendChild(prev);
@@ -143,13 +143,13 @@ function renderStrip(){
  applyPrefs();
 }
 function escapeHtml(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
-function closeTab(i){prefs.tabs.splice(i,1);if(!prefs.tabs.length)prefs.tabs=[{url:'https://www.google.com',title:'Google',pinned:false}];prefs.tab=Math.min(prefs.tab,prefs.tabs.length-1);savePrefs();renderStrip();}
-function openSurfTab(url,title){prefs.tabs.push({url,title:title||url,pinned:false});prefs.tab=prefs.tabs.length-1;mode='surf';show();invoke('nav_view',{id:'surf',action:'goto',url});$('addr').value=url;}
+async function closeTab(i){prefs.tabs.splice(i,1);if(!prefs.tabs.length)prefs.tabs=[{url:'https://www.google.com',title:'Google',pinned:false}];prefs.tab=Math.min(prefs.tab,prefs.tabs.length-1);savePrefs();renderStrip();await invoke('show_view',{id:'surf',url:null});invoke('nav_view',{id:'surf',action:'goto',url:prefs.tabs[prefs.tab].url});$('addr').value=prefs.tabs[prefs.tab].url;}
+async function openSurfTab(url,title){prefs.tabs.push({url,title:title||url,pinned:false});prefs.tab=prefs.tabs.length-1;mode='surf';show();await invoke('show_view',{id:'surf',url:null});invoke('nav_view',{id:'surf',action:'goto',url});$('addr').value=url;}
 MODES.forEach(([id,label])=>{const b=document.createElement('button');b.dataset.mode=id;b.innerHTML=icons[id]+label;b.onclick=()=>{mode=id;show();};$('modes').appendChild(b);});
 order.forEach((n,i)=>{const b=document.createElement('button');b.className='tab';b.innerHTML='<span class="badge">'+n+'</span>Muse Number '+n;b.onclick=()=>{slot=i;mode='muse';show();};
- b.oncontextmenu=e=>{e.preventDefault();const id='muse'+n;
-  if(prefs.keepAwake.includes(n)){prefs.keepAwake=prefs.keepAwake.filter(x=>x!==n);invoke('hibernate_view',{id});$('status').textContent='Muse Number '+n+' sleeping, RAM freed';}
-  else{prefs.keepAwake.push(n);$('status').textContent='Muse Number '+n+' kept awake, right-click again to sleep it';}
+ b.oncontextmenu=async e=>{e.preventDefault();const id='muse'+n;
+  if(prefs.keepAwake.includes(n)){prefs.keepAwake=prefs.keepAwake.filter(x=>x!==n);$('status').textContent='Muse Number '+n+' kept awake';}
+  else{try{const slept=await invoke('hibernate_view',{id});$('status').textContent=slept?'Muse Number '+n+' sleeping, RAM freed':'Muse Number '+n+' is visible, switch away first, then sleep it';}catch(err){$('status').textContent='Sleep failed: '+err;}}
   savePrefs();};
  b.title='Right-click: sleep this Muse now, or keep it awake';
  $('bottom').appendChild(b);});
@@ -158,13 +158,13 @@ const slideBtn=document.createElement('button');slideBtn.className='tab';slideBt
 function nav(action,url){invoke('nav_view',{id:currentId(),action,url:url||null});}
 $('back').onclick=()=>nav('back');$('fwd').onclick=()=>nav('forward');$('reload').onclick=()=>nav('reload');
 $('addr').addEventListener('keydown',e=>{if(e.key==='Enter'){let v=e.target.value.trim();if(!v)return;if(!/^https?:\/\//i.test(v))v=/^[^\s]+\.[^\s]+$/.test(v)?'https://'+v:'https://www.google.com/search?q='+encodeURIComponent(v);openSurfTab(v,v);}});
-async function refreshAll(){try{const n=await invoke('refresh_all');$('status').textContent='Refreshed '+n+' instances';show();}catch(e){$('status').textContent='Refresh failed: '+e;}}
+async function refreshAll(){try{const n=await invoke('refresh_all');show();$('status').textContent='Refreshed '+n+' instances';}catch(e){$('status').textContent='Refresh failed: '+e;}}
 $('refresh-all-btn').onclick=refreshAll;
-$('dictate-btn').onclick=async()=>{$('status').textContent='Voice typing on, speak now';try{await invoke('dictate');}catch(e){$('status').textContent='Dictate failed: '+e;}};
+$('dictate-btn').onclick=async()=>{$('status').textContent='Voice typing on, speak now';try{await invoke('show_view',{id:currentId(),url:null});await invoke('dictate');}catch(e){$('status').textContent='Dictate failed: '+e;}};
 $('voice-btn').onclick=()=>openPanel('voice');
 function closePanel(){panel=null;$('panel').className='';$('panel').innerHTML='';applyPrefs();}
 function openPanel(kind){if(panel===kind)return closePanel();panel=kind;$('panel').className='open';
- ({palette:renderPalette,settings:renderSettings,sites:renderSites,voice:renderVoice,account:renderAccount}[kind]||renderSettings)();applyPrefs();}
+ ({palette:renderPalette,settings:renderSettings,sites:renderSites,voice:renderVoice,account:renderAccount}[kind]||renderSettings)();requestAnimationFrame(applyPrefs);}
 $('palette-btn').onclick=()=>openPanel('palette');
 $('settings-btn').onclick=()=>openPanel('settings');
 function renderSettings(){
